@@ -1,6 +1,7 @@
 """End-to-end check on a real machine: installs the plugin with Claude Code, builds a page from made-up history, takes screenshots.
 Usage: python tests/smoke.py <output folder>. Needs `claude` on PATH; Chrome is optional."""
 import datetime as dt, glob, json, os, random, shutil, subprocess, sys, tempfile
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.abspath(sys.argv[1]); WIN = os.name == "nt"
 os.makedirs(OUT, exist_ok=True); home = tempfile.mkdtemp(prefix="wrapped smoke "); env = dict(os.environ, HOME=home, USERPROFILE=home, PYTHONIOENCODING=""); env.pop("CLAUDE_CONFIG_DIR", None)
 
