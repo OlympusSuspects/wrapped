@@ -17,7 +17,7 @@ Start a new session and type:
 
 A minute or so later your recap opens in the browser. The last slide has a **Save card** button.
 
-You need Python 3.9 or newer. macOS is what it is developed on. Windows and Linux are supported, but Windows has not been tested on a real machine yet, so please open an issue if something breaks.
+You need Python 3.9 or newer. Every change is tested on Windows and Linux; macOS is what it is developed on. If something breaks, please open an issue.
 
 ## Privacy
 
