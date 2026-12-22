@@ -16,7 +16,7 @@ Build the user's Wrapped from start to finish without stopping for questions. Ta
 2. Use Write to save this JSON, in English, to the `copy_file` path from the output:
    - `title`: a list of 2 lines, at most 12 characters each, UPPERCASE. A title that comes from the number that sets this person apart.
    - `roast`: one sentence for the card, at most 100 characters, third person without a gendered pronoun, friendly teasing, with one real number in it.
-   - `captions`: `{"id": "one sentence"}` for the 4 to 6 funniest slides listed in `can_caption`, at most 110 characters, speaking to "you". Do not repeat the number the slide already shows.
+   - `captions`: `{"id": "one sentence"}` for the 4 to 6 funniest slides listed in `can_caption`, at most 110 characters, speaking to "you". Do not repeat the number the slide already shows. Keep the bad word count (`ar`) out of `title` and `roast`: the card is public.
 
    Use only numbers from `facts`. The card gets shared publicly: no comments on work performance, health or private life.
 

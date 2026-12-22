@@ -64,6 +64,13 @@ class Wrapped(unittest.TestCase):
         lines(d + "/history.jsonl", [dict(display="/login", timestamp=t0 * 1000, sessionId="c"), dict(display="bro hello there", timestamp=t0 * 1000 + 9000, sessionId="s")])
         lines(d + "/projects/p/c.jsonl", [dict(type="user", uuid="u", sessionId="c", timestamp=iso(t0 + 1), entrypoint="cli", message=dict(content="<command-name>/login</command-name><command-args></command-args>"))])
         self.run_it("collect"); self.assertEqual((self.stats()["login"], self.stats()["prompts"]), (1, 1))
+    def test_bad_words_ignore_innocent_lookalikes(self):
+        n = lambda *t: A.slang_stats([(None, x) for x in t])["count"]
+        self.assertEqual(n("sık sık sikinti", "my lan server", "LAN party", "amq broker", "cherry pick picture", "the game got stuck", "dumbbell bokken", "defold engine", "scrap the class", "assets", "am I right", "damnation"), 0)
+        self.assertEqual(n("what the FUCK", "this shit again", "WTF", "you idiot", "bullshit", "stupid bug", "ya aptal misin", "SİKTİR"), 8)
+    def test_bad_words_are_censored_on_the_page(self):
+        lines(self.home + "/.claude/history.jsonl", [dict(display="hello there", timestamp=ms(2026, 5, 4), sessionId="a")] + [dict(display="this is stupid again", timestamp=ms(2026, 5, 5, 1, i), sessionId="a") for i in range(5)])
+        self.run_it("all"); page = load(self.home + "/claude-wrapped/2026/wrapped.html"); self.assertIn("s████d", page); self.assertNotIn("stupid", page)
     def test_bad_copy_falls_back(self):
         lines(self.home + "/.claude/history.jsonl", [dict(display="hello", timestamp=ms(2026, 5, 5))]); self.run_it("collect"); s = self.stats()
         for bad in ([], "x", dict(title=5, roast=3), dict(title=["AVERYLONGTITLELINE"], captions=[1])): self.assertEqual(W.clean_copy(bad, s)["title"], ["NIGHT", "OWL"])

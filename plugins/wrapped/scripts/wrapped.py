@@ -7,9 +7,9 @@ from analyze import TICS, analyze, low
 
 MONTHS = "January February March April May June July August September October November December".split()
 DAYS = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()
-BG = dict(s0="blue", f="night", s1="sun", km="green", qz="night", s2="tan", pd="green", k="pink", d="blue", tc="night", dv="tan", im="sun", s3="night", ni="blue", s4="pink",
+BG = dict(ar="tan", s0="blue", f="night", s1="sun", km="green", qz="night", s2="tan", pd="green", k="pink", d="blue", tc="night", dv="tan", im="sun", s3="night", ni="blue", s4="pink",
           mo="tan", s5="green", s6="blue", ss="pink", tl="night", tk="sun", lm="tan", ca="pink", s7="sun", cm="night", lg="green", o="blue", s8="tan")
-SECS = dict(s0=5, f=9, qz=14, s2=7, k=8, d=7, dv=7, im=7, s5=9, tl=9, tk=8, lm=9, ss=9, o=6, s8=0)
+SECS = dict(ar=9, s0=5, f=9, qz=14, s2=7, k=8, d=7, dv=7, im=7, s5=9, tl=9, tk=8, lm=9, ss=9, o=6, s8=0)
 FIXED = {"s0", "f", "qz", "s2", "k", "s8"}  # these keep their place in the story
 NO_CAPTION = {"s0", "f", "qz", "s4", "ca", "s8"}
 e = html.escape
@@ -22,6 +22,7 @@ def day(d, wd=False): d = dt.date.fromisoformat(d[:10]); return (DAYS[d.weekday(
 def p(t, d, cap=False): return f'<p class="r{" cap" if cap else ""}" style="--d:{d}s">{t}</p>'
 def mid(t, d): return f'<div class="mid r" style="--d:{d}s">{t}</div>'
 def big(v, x="", cls=""): return f'<div class="big{cls}" data-n="{v}" data-x="{x}">0</div>'
+def censor(w): return w[0] + "█" * max(1, len(w) - 2) + w[-1]
 def bars(rows):
     top = max(v for _, v in rows) or 1
     return '<div class="hb">' + "".join(f'<div style="--i:{i};--w:{v/top*100:.2f}%"><span>{e(k)}</span><i><b></b></i><em>{num(v)}</em></div>' for i, (k, v) in enumerate(rows)) + "</div>"
@@ -58,6 +59,11 @@ def slides(s, caps):
     if L["tics"]:
         t, c = L["tics"][0]; add("d", f'<div id="tun" data-t="{e(t)}" aria-hidden="true"></div>' + big(c) + mid(f'times you said "{e(t).replace(" ", "&nbsp;")}".', .5), TICS[t][2], 1.1, f'"{t}" {num(c)} times')
     if len(L["tics"]) >= 3: add("tc", mid("Words you can't quit", .1) + bars(sorted(L["tics"], key=lambda x: -x[1])), "Claude knows these by heart.", 1.9, "favorite words: " + ", ".join(f"{k} {num(c)}" for k, c in L["tics"]))
+    A = s.get("slang") or dict(count=0)
+    if A["count"] >= 3:
+        every = s["prompts"] / A["count"]
+        rate = f"About once every {num(every)} prompts. " if every >= 1.5 else "Pretty much every prompt. "
+        add("ar", p("When you lost your cool", .1) + big(A["count"]) + mid("times you used bad words.", .5) + bars([(censor(k), n) for k, n in A["top"]]), rate + ("Claude heard all of it and took none of it personally." if every < 100 else "A saint, by developer standards."), 2.2, f"bad words (use on this slide only, never in title or roast): {num(A['count'])} times, about once every {num(every)} prompts")
     if L["goon"][1] >= 10: add("dv", f'<div id="key" aria-hidden="true"><span>{L["goon"][0]}</span><kbd>⏎</kbd></div>' + big(L["goon"][1]) + mid(f'prompts that just said "{L["goon"][0]}".', .5), "The shortest brief. The deepest trust.", 1.1, f'the whole prompt was just "{L["goon"][0]}" {num(L["goon"][1])} times')
     if s["images"] >= 10: add("im", '<div id="ph" aria-hidden="true"></div><div class="box">' + big(s["images"]) + mid("images you showed it.", .6), "Explaining would have taken longer.", 1.2, f"{num(s['images'])} images", "</div>")
     H = C["hours"]; pk = H.index(max(H)); night = sum(H[:6])
@@ -116,7 +122,8 @@ def clean_copy(raw, s):
     base = default_copy(s); raw = raw if isinstance(raw, dict) else {}; t = raw.get("title")
     t = [str(x).strip().upper() for x in ([t] if isinstance(t, str) else t if isinstance(t, list) else []) if str(x).strip()][:2]
     if t and all(len(x) <= 14 for x in t): base["title"] = t
-    if isinstance(raw.get("roast"), str) and 0 < len(raw["roast"]) <= 120: base["roast"] = raw["roast"].strip()
+    if isinstance(raw.get("roast"), str) and 0 < len(raw["roast"]) <= 120 and not re.search(r"\bsw[eo]a?r|\bcurs|bad word|profan", raw["roast"], re.I):  # the card is public
+        base["roast"] = raw["roast"].strip()
     c = raw.get("captions"); base["captions"] = {k: v.strip() for k, v in c.items() if k in BG and isinstance(v, str) and 0 < len(v) <= 130} if isinstance(c, dict) else {}
     return base
 

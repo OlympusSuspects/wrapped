@@ -17,6 +17,12 @@ TICS = {  # phrase: (regex on folded text, ordinary rate per 1000 words (rough g
     "ok": (r"\bok(?:ay)?\b", 2, "And then you asked for one more thing."), "quickly": (r"\bquick(?:ly)?\b", .5, "It was not quick."), "perfect": (r"\bperfect\b", .4, "Followed by a small change."),
     "bir de": (r"\bbir de\b", 1.5, "No request ever ended on the first try."), "yani": (r"\byani\b", 4.5, "Point taken."), "aslında": (r"\baslinda\b", 1.5, "The first version was never the real version."),
     "tamam": (r"\btamam\b", 2.5, "And then you asked for one more thing."), "falan": (r"\bfalan\b", 1.5, "Details were optional."), "hadi": (r"\bhadi\b", .4, "Claude was going as fast as it could."), "neyse": (r"\bneyse\b", .4, "Moving on.")}
+SLANG = {  # swearing and name calling. Turkish letters are kept, folding would make innocent words match
+    "siktir": r"(?:has+|hay )?siktir\w*|sikti[gğ]\w*|sikey[iı]m|sikiyim|siker(?:im|ler|iz)\w*|sikik\w*|sikim(?:de|e|in)?|sktr\w*", "amk": r"amk|amına\w*|amina ko\w+",
+    "göt": r"göt(?!ür)\w*|gotu(?:n|ne|nu|nden)", "piç": r"piç\w*", "orospu": r"orospu\w*|oç", "yarrak": r"yarra[kgğ]\w*", "taşşak": r"taşşa[kğ]\w*|tassa[kg]\w*", "bok": r"boktan|bok gibi",
+    "şerefsiz": r"[şs]erefsiz\w*", "yavşak": r"yavşa[kğ]\w*", "pezevenk": r"pezeven[kg]\w*", "gavat": r"gavat\w*", "gerizekalı": r"geri ?zek[aâ]l[ıi]\w*|gerzek\w*", "salak": r"sala[kğ](?:s[ıi]n|ça|l[ıi]k|lar)?", "aptal": r"aptal\w*",
+    "mal": r"mal(?= m[ıi]s[ıi]n)|mals[ıi]n|mal herif", "ahmak": r"ahma[kğ]\w*", "dangalak": r"dangala[kğ]\w*", "beyinsiz": r"beyinsiz\w*", "embesil": r"embesil\w*", "manyak": r"manya[kğ](?:s[ıi]n|l[ıi]k|ça)?", "ulan": r"ulan",
+    "lanet": r"lanet(?: olsun)?", "kahretsin": r"kahretsin", "defol": r"defol(?:un|up|sun)?", "fuck": r"(?:mother)?fuck\w*", "shit": r"(?:bull)?shit\w*", "wtf": r"wtf", "damn": r"(?:god)?damn", "stupid": r"stupid", "idiot": r"idiot\w*", "dumb": r"dumb(?:ass)?", "crap": r"crap(?:py)?", "bitch": r"bitch\w*", "asshole": r"assholes?", "moron": r"morons?"}
 GO_ON = {"continue": r"continue|go on|go ahead|keep going|proceed", "yes": r"yes|yep|yeah|yup|y", "devam": r"devam( et| edelim)?"}
 ANY_ADDRESS = r"\b(?:" + "|".join(re.sub(r"\((?!\?)", "(?:", v) for v in ADDRESS.values()) + r")\b"
 SECRET = re.compile(r"[\w\-+/=]{28,}|sk-|ghp_|xox|password|parola|sifre|şifre|token|secret|https?://|@", re.I)
@@ -112,6 +118,12 @@ def language_stats(rows):
     nope = sum(len(re.findall(r"\bnot working\b|\b(?:doesn|isn|didn)'?t work|\bstill (?:broken|fail)|\bcalismiyor", t)) for t in folded)
     return dict(words=total, address=addr.most_common(4), polite=sum(pol.values()), signature=sig, broken=nope,
                 tics=[[k, tics[k]] for k in ranked[:5]], goon=list(go.most_common(1)[0]))
+
+
+def slang_stats(rows):
+    texts = [re.sub(r"\bLAN\b", "", t) for _, t in rows]; tr = [low(t) for t in texts]; en = [t.lower() for t in texts]; english = list(SLANG)[list(SLANG).index("fuck"):]
+    c = collections.Counter({k: sum(len(re.findall(r"\b(?:%s)\b" % rx, t)) for t in (en if k in english else tr)) for k, rx in SLANG.items()})
+    return dict(count=sum(c.values()), top=[[k, n] for k, n in c.most_common(5) if n])
 
 
 def calendar_stats(rows, year):
@@ -280,7 +292,7 @@ def analyze(year, extra=()):
     res = scan_transcripts(dirs, year); images, sources, other_from = add_other_apps(rows, cmds, images, sessions, res, year)
     if not rows: return None
     s = dict(year=year, sources=sources, other_from=other_from if len(rows) * .1 <= sum(n for k, n in sources.items() if k != "terminal") else None, dirs=len(dirs), images=images, commands=cmds.most_common(5), login=cmds["/login"])
-    s.update(text_stats(rows)); s["lang"] = language_stats(rows); s["cal"] = calendar_stats(rows, year)
+    s.update(text_stats(rows)); s["lang"] = language_stats(rows); s["slang"] = slang_stats(rows); s["cal"] = calendar_stats(rows, year)
     s["log"] = transcript_stats(res, year, s["lang"]["signature"]["word"] if s["lang"]["signature"] else None, sessions)
     s["accounts"] = max(s["log"]["accounts"] if s["log"] else 0, sum(os.path.exists(d + "/history.jsonl") for d in dirs))
     return s
