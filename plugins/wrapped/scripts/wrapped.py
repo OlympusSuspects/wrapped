@@ -36,13 +36,13 @@ def slides(s, caps):
     if s["first"]:
         t = dt.datetime.fromisoformat(s["first"]["at"]); starts = sig and low(s["first"]["text"]).startswith(low(sig["word"]))
         out.append(("f", p(f"{day(s['first']['at'])}, {clock(t)}. " + ("Your first message on record:" if s["first"]["real"] else "One of your first messages this year:"), .1) + f'<div id="ty" aria-label="{e(s["first"]["text"])}"></div>' + mid("The very first word gave you away." if starts else "And so it began.", 4.2), None))
-    n = s["chars"] / 400000; pages = max(1, round(s["chars"] / 1800))
-    add("s1", '<canvas class="bg" aria-hidden="true"></canvas>' + p("Letters you typed to Claude", .2) + big(s["chars"]) + mid((f"That's {dec(n) if n < 10 else num(n)} novel{'' if dec(n) == '1' else 's'}." if n >= 1 else f"That's {plural(pages, 'page')}."), 2.2),
-        "At 400,000 letters a novel. None of them has an ending." if n >= 1 else "At 1,800 letters a page. The novel is coming along.", 2.7, f"{num(s['chars'])} letters in {plural(s['prompts'], 'prompt')}")
+    n = s["letters"] / 400000; pages = max(1, round(s["letters"] / 1800))
+    add("s1", '<canvas class="bg" aria-hidden="true"></canvas>' + p("Letters you typed to Claude", .2) + big(s["letters"]) + mid((f"That's {dec(n) if n < 10 else num(n)} novel{'' if dec(n) == '1' else 's'}." if n >= 1 else f"That's {plural(pages, 'page')}."), 2.2),
+        "At 400,000 letters a novel. None of them has an ending." if n >= 1 else "At 1,800 letters a page. The novel is coming along.", 2.7, f"{num(s['letters'])} letters in {plural(s['prompts'], 'prompt')}")
     km = s["chars"] * 2 / 1e5
     if km >= .5:
         c = f"A marathon, plus {num(km-42.2)} km more." if 42.7 <= km < 84 else f"{dec(km/42.2)} marathons." if km >= 84 else "More than a half marathon." if km >= 21.1 else f"About {plural(max(1, round(km/.4)), 'lap')} of a running track."
-        add("km", p("On the keyboard, your fingers traveled about", .1) + big(round(km) if km >= 2 else round(km * 1000), " km" if km >= 2 else " m") + '<svg id="road" viewBox="0 0 1000 170" aria-hidden="true"><path pathLength="1" d="M20 130C180 10 260 160 420 90S640 10 740 90 900 140 980 40"/><circle r="17"><animateMotion dur="3s" begin="indefinite" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".3 0 .2 1" path="M20 130C180 10 260 160 420 90S640 10 740 90 900 140 980 40"/></circle></svg>' + mid("without leaving the desk.", 1), "At 2 cm per letter. " + c, 1.6, f"fingers traveled about {dec(km)} km (estimate)")
+        add("km", p("On the keyboard, your fingers traveled about", .1) + big(round(km) if km >= 2 else round(km * 1000), " km" if km >= 2 else " m") + '<svg id="road" viewBox="0 0 1000 170" aria-hidden="true"><path pathLength="1" d="M20 130C180 10 260 160 420 90S640 10 740 90 900 140 980 40"/><circle r="17"><animateMotion dur="3s" begin="indefinite" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".3 0 .2 1" path="M20 130C180 10 260 160 420 90S640 10 740 90 900 140 980 40"/></circle></svg>' + mid("without leaving the desk.", 1), "At 2 cm per key, spaces included. " + c, 1.6, f"fingers traveled about {dec(km)} km (estimate)")
     if sig and sig["count"] >= 50:
         c = sig["count"]; opts = [(round(c * .1), 0), (round(c * .42), 0), (c, 1)] if c % 2 == 0 else [(round(c * .42), 0), (c, 1), (round(c * 2.3), 0)]
         out.append(("qz", p("Take a guess", .1) + mid(f'How many times did you say "{w}" to Claude this year?', .3) + '<div id="opt" class="r" style="--d:.8s">' + "".join(f'<button data-v="{v}"{" data-ok" if ok else ""}>{num(v)}</button>' for v, ok in opts) + '</div><p id="qa" aria-live="polite">&nbsp;</p>', None))
@@ -69,7 +69,7 @@ def slides(s, caps):
         out.append(("s4", mid("Your three busiest days", .1) + '<div class="cal">' + "".join(f'<div style="--d:{.5+i*.3:.1f}s"><b>{MONTHS[d.month-1].upper()}</b><strong>{d.day}</strong><span>{DAYS[d.weekday()]}, {plural(c, "prompt")}</span></div>' for i, (d, c) in enumerate(top)) + "</div>" + mid("All of them weekends." if we else f"All of them in {MONTHS[top[0][0].month-1]}." if same else "What happened there?", 2), "busiest days: " + "; ".join(f"{day(d.isoformat(), True)} ({c})" for d, c in top)))
     M = C["months"]
     if len(M) >= 3:
-        hi, lo = max(M, key=lambda x: x[1]), min(M, key=lambda x: x[1])
+        hi, lo = max(M, key=lambda x: x[1]), min([x for i, x in enumerate(M) if (i or C["first"][8:] <= "07") and (i < len(M) - 1 or C["last"][8:] >= "25")] or M, key=lambda x: x[1])  # half months cannot be the quietest
         add("mo", mid(f"What happened in {MONTHS[hi[0]-1]}?", .1) + '<div id="mb">' + "".join(f'<div style="--i:{i};--h:{v/hi[1]*100:.1f}%"{" class=x" if m == hi[0] else ""} title="{MONTHS[m-1]}: {num(v)}"><em>{num(v)}</em><b></b><span>{MONTHS[m-1][:3]}</span></div>' for i, (m, v) in enumerate(M)) + "</div>", f"{plural(hi[1], 'prompt')} in one month. The quietest was {MONTHS[lo[0]-1]}, with {num(lo[1])}.", 1.6, f"busiest month {MONTHS[hi[0]-1]} ({num(hi[1])})")
     if C["streak"] >= 3:
         g = C["gap"] >= 5
@@ -84,7 +84,7 @@ def slides(s, caps):
         if G["limit"]:
             l = G["limit"]; a, b = (dt.datetime.fromisoformat(l[k]) for k in ("begin", "end")); m = l["minutes"]
             add("lm", p("Fastest you burned through a 5-hour limit", .1) + big(m, " min") + f'<div id="ba" style="--w:{m/3:.2f}%" role="img" aria-label="A 300 minute limit used up in {m} minutes"><i></i><span>0</span><span>5 hours</span></div>' + mid("The limit never stood a chance.", 2), f"{day(l['begin'])}, {clock(a)} to {clock(b)}. You hit the limit {'once' if l['hits'] == 1 else str(l['hits']) + ' times'} {since}.", 2.5, f"5-hour limit gone in {m} minutes, limit hit {l['hits']} times")
-        if G["works"] >= 20 and L["broken"] >= 5: out.append(("ca", '<div id="du"><div>' + p(f"Claude, {since}", .1) + big(G["works"]) + mid('times "it works".', .5) + "</div><div>" + p("You, all year", .8) + big(L["broken"]) + mid('times "no, it doesn\'t".', 1.2) + "</div></div>", f"Claude said it works {num(G['works'])} times, the user said it doesn't {num(L['broken'])} times"))
+        if G["works"] >= 20 and L["broken"] >= 5: out.append(("ca", '<div id="du"><div>' + p(f"Claude, {since}", .1) + big(G["works"]) + mid('times "it works".', .5) + "</div><div>" + p("You, all year", .8) + big(L["broken"]) + mid('times "it doesn\'t work".', 1.2) + "</div></div>", f"Claude said it works {num(G['works'])} times, the user said it doesn't {num(L['broken'])} times"))
         if G["right"] >= 5: add("s7", '<div id="bub" aria-hidden="true"></div><div class="box">' + p("Claude told you", .1) + big(G["right"]) + mid('times you were right.', .9), f"{Since}. " + (f"You cut it off mid-sentence {G['interrupt']} times." if G["interrupt"] >= 3 else "And you let it finish every time. Almost."), 1.5, f"Claude said you're right {num(G['right'])} times, got interrupted {G['interrupt']} times", "</div>")
     cm = s["commands"]
     if len(cm) >= 3 and sum(c for _, c in cm) >= 20: add("cm", mid("Your favorite commands", .1) + bars(cm), "Your fingers type these on their own.", 1.9, "commands: " + ", ".join(f"{k} {c}" for k, c in cm))
@@ -92,8 +92,8 @@ def slides(s, caps):
         k = min(5, max(1, s["accounts"])); add("lg", '<div id="ac" aria-hidden="true">' + "".join(f'<div style="--i:{i}"><b>account {i+1}</b><span>/login</span></div>' for i in range(k)) + "</div>" + big(s["login"]) + mid("times you typed /login.", .5), f"Hopping between {s['accounts']} accounts." if k > 1 else "Nice to meet you, again.", 1.1, f"{s['login']} logins")
     if s["shout"]:
         one = s["shouts"] == 1
-        out.append(("o", p(f"In {plural(s['prompts'], 'prompt')}, you shouted {'exactly once' if one else num(s['shouts']) + ' times'}:", .1) + f'<div id="on" class="big" style="--n:{max(6, len(s["shout"]))}">{e(s["shout"])}</div>' + p(e(caps.get("o") or ("The only message you wrote in all caps." if one else "And that was the short one.")), 1.6), f"shouted in all caps {'once' if one else num(s['shouts']) + ' times'}"))
-    out.append(("s8", '<div id="cw"><canvas id="card" width="1080" height="1350" role="img" aria-label="Share card"></canvas></div><div class="r" style="--d:1.4s"><button id="dl">Save card</button> <button id="re">Watch again</button></div>', None))
+        out.append(("o", p(f"In {plural(s['prompts'], 'prompt')}, you shouted {'exactly once' if one else num(s['shouts']) + ' times'}:", .1) + f'<div id="on" class="big" style="--n:{max(6, len(s["shout"]))}">{e(s["shout"])}</div>' + p(e(caps.get("o") or ("The only long message you wrote in all caps." if one else "And that was the short one.")), 1.6), f"shouted in all caps {'once' if one else num(s['shouts']) + ' times'}"))
+    out.append(("s8", '<div id="cw"><canvas id="card" width="1080" height="1350" role="img" aria-label="Share card"></canvas></div><div class="r" style="--d:1.4s"><button id="dl">Save card</button> <button id="re">Watch again</button></div><p class="src">' + e(counted(s)) + "</p>", None))
     for i in range(1, len(out) - 1):  # two neighbours in the same colour lose the transition: pull a different one forward
         if BG[out[i][0]] != BG[out[i-1][0]] or out[i][0] in FIXED: continue
         for j in range(i + 1, min(i + 5, len(out) - 1)):
@@ -122,7 +122,7 @@ def clean_copy(raw, s):
 
 
 def card_tiles(s):
-    c = s["chars"]; sig = s["lang"]["signature"]; H = s["cal"]["hours"]; k = s["cal"]["streak"]
+    c = s["letters"]; sig = s["lang"]["signature"]; H = s["cal"]["hours"]; k = s["cal"]["streak"]
     return [[dec(c / 1e6) + "M" if c >= 1e6 else num(c / 1000) + "K" if c >= 1000 else str(c), "letters typed"], [num(sig["count"]), f'times saying "{sig["word"]}"'] if sig else [num(s["prompts"]), "prompts sent"],
             [plural(k, "day"), "longest streak"], [hour(H.index(max(H))), "peak hour"]]
 

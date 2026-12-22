@@ -34,7 +34,7 @@ class Wrapped(unittest.TestCase):
         r = self.run_it("all", "--no-open"); self.assertEqual(r.returncode, 0, r.stderr)
     def test_slash_pastes_and_other_years_do_not_count(self):
         lines(self.home + "/.claude/history.jsonl", [dict(display=x, timestamp=ms(y, 5, 5, 1, i)) for i, (x, y) in enumerate([("/login", 2026), ("/plan look here", 2026), ("abc [Pasted text #1 +90 lines]", 2026), ("old", 2025), ("!ls", 2026)])])
-        self.run_it("collect"); s = self.stats(); self.assertEqual((s["chars"], s["prompts"], s["login"]), (12, 2, 1))
+        self.run_it("collect"); s = self.stats(); self.assertEqual((s["chars"], s["letters"], s["prompts"], s["login"]), (12, 11, 2, 1))
     def test_text_is_escaped_and_secrets_and_first_message_stay_out_of_brief(self):
         lines(self.home + "/.claude/history.jsonl", [dict(display=x, timestamp=ms(2026, 5, 5, 1, i)) for i, x in enumerate(["my password is hunter2", "</script><img src=x onerror=alert(1)>"])])
         r = self.run_it("collect"); self.assertNotIn("hunter2", r.stdout); self.assertNotIn("onerror", r.stdout); save(self.home + "/c.json", json.dumps(dict(title=["<b>X"], roast="__DATA__ ok", captions={"s1": "<i>hi</i>", "zz": "no"})))
@@ -50,6 +50,20 @@ class Wrapped(unittest.TestCase):
         lines(d + "/projects/p/robot.jsonl", [u(i, "robot", "bro robot %d" % i, "sdk-cli", promptSource="sdk") for i in range(40)])
         self.assertEqual(self.run_it("collect").returncode, 0); s = self.stats()
         self.assertEqual(s["sources"], {"terminal": 30, "claude-desktop": 50, "claude-vscode": 20}); self.assertEqual((s["lang"]["signature"]["word"], s["lang"]["signature"]["count"]), ("bro", 100))
+    def test_go_on_forms_and_double_writes_count_once(self):
+        t = ms(2026, 5, 5); rows = [("devam", 0), ("devam et", 60), ("devam", 120), ("bro bu ekrana bir bak", 200), ("bro bu ekrana bir bak", 201), ("bro bu ekrana bir bak", 900), ("[...Truncated text #1 +90 lines...] bro", 950)]
+        lines(self.home + "/.claude/history.jsonl", [dict(display=x, timestamp=t + i * 1000, sessionId="a") for x, i in rows]); self.run_it("collect"); s = self.stats()
+        self.assertEqual((s["lang"]["goon"], s["prompts"], dict(s["lang"]["address"])["bro"]), (["devam", 3], 6, 3))
+    def test_terminal_chat_continued_on_the_desktop(self):
+        t0 = dt.datetime(2026, 12, 1, 12).timestamp(); d = self.home + "/.claude"
+        lines(d + "/history.jsonl", [dict(display="bro first", timestamp=t0 * 1000, sessionId="s")])
+        lines(d + "/projects/p/s.jsonl", [dict(type="user", uuid="u%d" % i, sessionId="s", timestamp=iso(t0 + 1 + i * 9), entrypoint=a, origin=dict(kind="human"), message=dict(content=x)) for i, (a, x) in enumerate([("cli", "bro first"), ("claude-desktop", "bro second"), ("claude-desktop", "bro third")])])
+        self.run_it("collect"); self.assertEqual(self.stats()["sources"], {"terminal": 1, "claude-desktop": 2})
+    def test_command_only_terminal_session_counts_once(self):
+        t0 = dt.datetime(2026, 12, 1, 12).timestamp(); d = self.home + "/.claude"
+        lines(d + "/history.jsonl", [dict(display="/login", timestamp=t0 * 1000, sessionId="c"), dict(display="bro hello there", timestamp=t0 * 1000 + 9000, sessionId="s")])
+        lines(d + "/projects/p/c.jsonl", [dict(type="user", uuid="u", sessionId="c", timestamp=iso(t0 + 1), entrypoint="cli", message=dict(content="<command-name>/login</command-name><command-args></command-args>"))])
+        self.run_it("collect"); self.assertEqual((self.stats()["login"], self.stats()["prompts"]), (1, 1))
     def test_bad_copy_falls_back(self):
         lines(self.home + "/.claude/history.jsonl", [dict(display="hello", timestamp=ms(2026, 5, 5))]); self.run_it("collect"); s = self.stats()
         for bad in ([], "x", dict(title=5, roast=3), dict(title=["AVERYLONGTITLELINE"], captions=[1])): self.assertEqual(W.clean_copy(bad, s)["title"], ["NIGHT", "OWL"])

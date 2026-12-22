@@ -1,5 +1,5 @@
 """Reads local Claude Code history and turns it into one stats dict. Never uses the network."""
-import collections, datetime as dt, glob, json, math, os, re
+import collections, datetime as dt, glob, json, math, os, re, unicodedata
 from multiprocessing import Pool
 
 FOLD = str.maketrans("çğıöşüâîû", "cgiosuaiu")
@@ -39,7 +39,7 @@ def config_dirs(extra=()):
 
 
 def load_prompts(dirs, year):
-    rows, cmds, seen, images, sessions = [], collections.Counter(), set(), 0, set()
+    rows, cmds, seen, images, sessions, last = [], collections.Counter(), set(), 0, {}, {}
     for d in dirs:
         try: f = open(d + "/history.jsonl", encoding="utf-8", errors="ignore")
         except OSError: continue
@@ -49,28 +49,30 @@ def load_prompts(dirs, year):
                 except (ValueError, KeyError, TypeError, AttributeError): continue
                 when, key = dt.datetime.fromtimestamp(t), (t, raw)
                 if when.year != year or key in seen: continue
-                seen.add(key); sessions.add(x.get("sessionId"))
+                seen.add(key); sessions.setdefault(x.get("sessionId"))  # None until a real prompt shows up
                 m = re.match(r"^/[\w:-]+(?=\s|$)", raw)
                 if m:
                     cmds[m.group(0)] += 1; raw = raw[m.end():].strip()  # what follows the command was typed too
                     if " " not in raw: continue
                 if raw.startswith("!"): continue
+                again = (x.get("sessionId"), raw); double = len(raw) > 12 and abs(t - last.get(again, 0)) < 2; last[again] = t
+                if double: continue  # the same long prompt twice within two seconds is one prompt written twice
                 images += len(re.findall(r"\[Image", raw))
-                text = re.sub(r"\[(Pasted text|Image)[^\]]*\]", "", raw).strip()
-                if text: rows.append((when, text))
+                text = re.sub(r"\[(Pasted text|Image|\.\.\.Truncated text)[^\]]*\]", "", raw).strip()
+                if text: rows.append((when, unicodedata.normalize("NFC", text))); sessions[x.get("sessionId")] = min(t, sessions[x.get("sessionId")] or t)
     return rows, cmds, images, sessions
 
 
 def add_other_apps(rows, cmds, images, sessions, res, year):
     """The terminal is the only app that writes history.jsonl. Prompts from the desktop app and
     editors exist only in the transcripts, so take those from sessions the history does not know."""
-    known = collections.defaultdict(list); sources = collections.Counter(terminal=len(rows)); seen = set()
+    known = collections.defaultdict(list); sources = collections.Counter(terminal=len(rows)); seen = set(); first = None
     squash = lambda t: re.sub(r"\W+", "", t).lower()[:80]
     for w, t in rows: known[squash(t)].append(w.timestamp())
     for r in res:
         for u, sid, t, app, text, img in r["prompts"]:
             when, key = dt.datetime.fromtimestamp(t), (int(t), text)
-            if sid in sessions or when.year != year or u in seen or key in seen: continue
+            if sid in sessions and app == "cli" or when.year != year or u in seen or key in seen: continue  # a terminal chat can go on in another app
             seen.update((u, key)); m = re.search(r"<command-name>(/[\w:-]+)", text)
             if m:
                 cmds[m.group(1)] += 1; a = re.search(r"<command-args>(.*?)</command-args>", text, re.S); text = a.group(1).strip() if a else ""
@@ -78,10 +80,10 @@ def add_other_apps(rows, cmds, images, sessions, res, year):
             text = re.sub(r"<([a-z][\w-]*)>.*?</\1>|\[Image[^\]]*\]", "", text, flags=re.S).strip()
             if text.startswith("<") and ">" in text[:60]: continue
             images += img; n = squash(text)
-            if not text or any(abs(k - t) < 120 for k in known.get(n, ())): continue
-            rows.append((when, text[:2000])); sources[app] += 1  # longer than that is a paste, not typing
+            if not text or any(abs(k - t) < (3600 if sid in sessions else 120) for k in known.get(n, ())): continue
+            rows.append((when, unicodedata.normalize("NFC", text)[:2000])); sources[app] += 1; first = min(first or when, when)  # longer than that is a paste, not typing
     rows.sort(key=lambda r: r[0])
-    return images, dict(sources)
+    return images, dict(sources), first.isoformat() if first else None
 
 
 def language_stats(rows):
@@ -132,7 +134,7 @@ def text_stats(rows):
     caps = [t for _, t in rows if re.fullmatch(r"[^\W\d_a-zçğıöşü]+(?:[ !?.,]+[^\W\d_a-zçğıöşü]+)*[ !?.]*", t) and len(re.sub(r"\W", "", t)) > 8 and re.search("[AEIİOÖUÜ]", t)]
     first = next(((i, w, t) for i, (w, t) in enumerate(rows) if len(t) <= 160 and not SECRET.search(t)), None)
     n = sorted(len(t) for _, t in rows)
-    return dict(prompts=len(rows), chars=sum(n), median=n[len(n) // 2], shouts=len(caps), shout=min((c for c in caps if len(c) <= 18), key=len, default=None),
+    return dict(prompts=len(rows), chars=sum(n), letters=sum(c.isalpha() for _, t in rows for c in t), median=n[len(n) // 2], shouts=len(caps), shout=min((c for c in caps if len(c) <= 18), key=len, default=None),
                 first=dict(real=first[0] == 0, at=first[1].isoformat(), text=" ".join(first[2].split())) if first else None)
 
 
@@ -175,7 +177,7 @@ def _scan(args):
             if text:
                 s = fold(text)
                 if re.search(r"\bhaklisin|you(?:'|’)?re (?:absolutely |totally )?right|you are right", s): out.append((u, t, "right", 1))
-                n = len(re.findall(r"\bworks\b|\bis working\b|\bworking now\b|\bcalisiyor\b(?! mu)", s)); n and out.append((u, t, "works", n))
+                n = len(re.findall(r"\b(?:it|that|this|everything|all of it) (?:now |all |really )?works\b|\bworks (?:now|again|correctly|fine|as expected)\b|\bworking now\b|\bcalisiyor\b(?! mu)", s)); n and out.append((u, t, "works", n))
                 for w in re.findall(ANY_ADDRESS, s):
                     for name, rx in ADDRESS.items():
                         if re.fullmatch(rx, w): out.append((u, t, "echo:" + name, 1))
@@ -225,12 +227,22 @@ def scan_transcripts(dirs, year):
     with Pool(max(2, min(5, (os.cpu_count() or 4) // 2))) as p: return [r for r in p.imap_unordered(_scan, [(f, y0) for f in files]) if r]
 
 
-def transcript_stats(res, year, sig):
+def covered_from(res, sessions):
+    """First moment from which nearly all terminal sessions still have their transcript."""
+    have = {r["sid"] for r in res}; bad = n = 0; start = 0; items = sorted(((t, s in have) for s, t in sessions.items() if t), reverse=True)
+    for t, ok in items:
+        n += 1; bad += not ok
+        if n >= 10 and bad / n > .1: return start
+        if ok: start = t
+    return 0
+
+
+def transcript_stats(res, year, sig, sessions):
     y1 = dt.datetime(year + 1, 1, 1).timestamp()
     # Old sessions are deleted after a while; a few leftovers must not stretch the window.
     allev = sorted(t for r in res if r["human"] and not r["sub"] for t in r["ev"] if t < y1)
     if not allev: return None
-    start = allev[len(allev) // 100]; days = math.ceil((allev[-1] - start) / 86400) or 1
+    start = max(allev[len(allev) // 100], min(covered_from(res, sessions), allev[-1])); days = math.ceil((allev[-1] - start) / 86400) or 1
     seen, C, tools = set(), collections.Counter(), collections.Counter(); sess = collections.defaultdict(set); usage = {}; lim = []; owners = set()
     for r in res:
         owners |= r["owners"]; lim += [x for x in r["lim"] if start <= x[0] < y1]
@@ -265,10 +277,10 @@ def transcript_stats(res, year, sig):
 
 def analyze(year, extra=()):
     dirs = config_dirs(extra); rows, cmds, images, sessions = load_prompts(dirs, year)
-    res = scan_transcripts(dirs, year); images, sources = add_other_apps(rows, cmds, images, sessions, res, year)
+    res = scan_transcripts(dirs, year); images, sources, other_from = add_other_apps(rows, cmds, images, sessions, res, year)
     if not rows: return None
-    s = dict(year=year, sources=sources, dirs=len(dirs), images=images, commands=cmds.most_common(5), login=cmds["/login"])
+    s = dict(year=year, sources=sources, other_from=other_from if len(rows) * .1 <= sum(n for k, n in sources.items() if k != "terminal") else None, dirs=len(dirs), images=images, commands=cmds.most_common(5), login=cmds["/login"])
     s.update(text_stats(rows)); s["lang"] = language_stats(rows); s["cal"] = calendar_stats(rows, year)
-    s["log"] = transcript_stats(res, year, s["lang"]["signature"]["word"] if s["lang"]["signature"] else None)
+    s["log"] = transcript_stats(res, year, s["lang"]["signature"]["word"] if s["lang"]["signature"] else None, sessions)
     s["accounts"] = max(s["log"]["accounts"] if s["log"] else 0, sum(os.path.exists(d + "/history.jsonl") for d in dirs))
     return s

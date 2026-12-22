@@ -17,6 +17,8 @@ Start a new session and type:
 
 A minute or so later your recap opens in the browser. The last slide has a **Save card** button.
 
+Press start and it plays with music. `M` mutes, space pauses, the arrow keys move between slides.
+
 You need Python 3.9 or newer. Every change is tested on Windows and Linux; macOS is what it is developed on. If something breaks, please open an issue.
 
 ## Privacy
