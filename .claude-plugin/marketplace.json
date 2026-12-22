@@ -1,7 +1,7 @@
 {
-  "name": "agac21",
+  "name": "olympussuspects",
   "description": "Your year in Claude Code, as an animated recap",
-  "owner": { "name": "agac21" },
+  "owner": { "name": "OlympusSuspects" },
   "plugins": [
     {
       "name": "wrapped",

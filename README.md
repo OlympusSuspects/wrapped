@@ -8,8 +8,8 @@ Your year in Claude Code, as an animated recap with a card to share. How many le
 
 In Claude Code:
 
-    /plugin marketplace add agac21/wrapped
-    /plugin install wrapped@agac21
+    /plugin marketplace add OlympusSuspects/wrapped
+    /plugin install wrapped@olympussuspects
 
 Start a new session and type:
 
