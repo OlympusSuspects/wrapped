@@ -1,0 +1,10 @@
+{
+  "name": "wrapped",
+  "version": "1.0.0",
+  "description": "Your year in Claude Code: animated slides and a card to share. Everything is measured on your own machine.",
+  "author": { "name": "agac21", "url": "https://github.com/agac21" },
+  "homepage": "https://github.com/agac21/wrapped",
+  "repository": "https://github.com/agac21/wrapped",
+  "license": "MIT",
+  "keywords": ["stats", "recap", "fun"]
+}

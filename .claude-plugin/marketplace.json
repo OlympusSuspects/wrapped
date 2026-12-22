@@ -1,0 +1,12 @@
+{
+  "name": "agac21",
+  "description": "Your year in Claude Code, as an animated recap",
+  "owner": { "name": "agac21" },
+  "plugins": [
+    {
+      "name": "wrapped",
+      "source": "./plugins/wrapped",
+      "description": "Your year in Claude Code: animated slides and a card to share. Everything is measured on your own machine."
+    }
+  ]
+}
